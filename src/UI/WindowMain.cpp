@@ -38,8 +38,8 @@ WindowMain::WindowMain(QWidget* parent) :
         ui.pBtstartScreen->setText("监视屏幕中");
         ui.pBtstartScreen->setEnabled(true);
     });
-    connect(this, &WindowMain::AccountError, this, [&]() {
-        failure();
+    connect(this, &WindowMain::AccountError, this, [this](const QString& message) {
+        failure(message);
         pBtStop();
     });
     connect(this, &WindowMain::StartScanLive, this, [&]() {
@@ -212,9 +212,9 @@ void WindowMain::pBtstartScreen(bool clicked)
             std::string stoken = userinfo["account"][countA]["access_key"];
             std::string uid = userinfo["account"][countA]["uid"];
             std::string mid = userinfo["account"][countA]["mid"];
-            if (!CheckStokenValid(stoken, mid))
+            if (stoken.empty() || mid.empty())
             {
-                emit AccountError();
+                emit AccountError("官服账号信息不完整，请重新添加账号。");
                 return;
             }
             t1.setServerType(ServerType::Official);
@@ -229,7 +229,7 @@ void WindowMain::pBtstartScreen(bool clicked)
             auto result{ BSGameSDK::BH3::GetUserInfo(uid, stoken) };
             if (result.code != 0)
             {
-                emit AccountError();
+                emit AccountError("登录状态失效，\n请重新添加账号！");
                 return;
             }
             t1.setServerType(ServerType::BH3_BiliBili);
@@ -284,9 +284,9 @@ void WindowMain::pBtStream(bool clicked)
             std::string stoken = userinfo["account"][countA]["access_key"];
             std::string uid = userinfo["account"][countA]["uid"];
             std::string mid = userinfo["account"][countA]["mid"];
-            if (!CheckStokenValid(stoken, mid))
+            if (stoken.empty() || mid.empty())
             {
-                emit AccountError();
+                emit AccountError("官服账号信息不完整，请重新添加账号。");
                 return;
             }
             t2.setServerType(ServerType::Official);
@@ -301,7 +301,7 @@ void WindowMain::pBtStream(bool clicked)
             auto result{ BSGameSDK::BH3::GetUserInfo(uid, stoken) };
             if (result.code != 0)
             {
-                emit AccountError();
+                emit AccountError("登录状态失效，\n请重新添加账号！");
                 return;
             }
             t2.setServerType(ServerType::BH3_BiliBili);
@@ -353,6 +353,18 @@ void WindowMain::islogin(const ScanRet ret)
         break;
     case ScanRet::FAILURE_2:
         Show_QMessageBox("提示", "扫码二次确认失败!");
+        break;
+    case ScanRet::LOGIN_EXPIRED:
+        Show_QMessageBox("提示", "米哈游登录状态已失效（-100），请重新添加账号。");
+        break;
+    case ScanRet::CLIENT_UPDATE_REQUIRED:
+        Show_QMessageBox("提示", "米哈游要求使用新版客户端（-464）。请使用最新版官方客户端完成登录。");
+        break;
+    case ScanRet::LOGIN_NETWORK_ERROR:
+        Show_QMessageBox("提示", "连接米哈游登录服务失败，请检查网络后重试。");
+        break;
+    case ScanRet::LOGIN_RESPONSE_ERROR:
+        Show_QMessageBox("提示", "米哈游登录服务响应异常，请稍后重试。");
         break;
     case ScanRet::LIVESTOP:
         Show_QMessageBox("提示", "直播中断!");
@@ -553,11 +565,11 @@ void WindowMain::SetWindowToFront() const
     SetWindowPos(hwnd, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE);
 }
 
-void WindowMain::failure()
+void WindowMain::failure(const QString& message)
 {
     QMessageBox* messageBox = new QMessageBox(this);
     messageBox->setAttribute(Qt::WA_DeleteOnClose);
-    messageBox->setText("登录状态失效，\n请重新添加账号！");
+    messageBox->setText(message);
     messageBox->setWindowTitle("提示");
     messageBox->setIcon(QMessageBox::Information);
     messageBox->show();

@@ -12,6 +12,7 @@
 #include <cpr/cpr.h>
 
 #include "ApiDefs.hpp"
+#include "PassportResult.hpp"
 #include "CreateUUID.hpp"
 #include "CryptoKit.h"
 #include "UtilString.hpp"
@@ -256,24 +257,6 @@ inline std::string getMysUserName(const std::string_view uid)
     }
 }
 
-inline bool CheckStokenValid(
-    const std::string_view stoken,
-    const std::string_view mid)
-{
-    if (stoken.empty() || mid.empty())
-    {
-        return false;
-    }
-    const auto response = cpr::Get(
-        cpr::Url{ api::mhy::takumi::cookie_account_info_by_stoken },
-        cpr::Header{
-            { "Accept", "application/json" },
-            { "Cookie", std::format("stoken={};mid={};", stoken, mid) } });
-
-    const auto j = nlohmann::json::parse(response.text);
-    return j.value("retcode", -1) == 0;
-}
-
 inline std::tuple<int, GeetestData> CreateLoginCaptcha(
     const std::string_view mobile,
     const std::string_view aigis = "")
@@ -374,15 +357,18 @@ inline std::string PandaScanQRCode(const std::string_view scanUrl, const std::st
             { "x-rpc-app_id", "bll8iq97cem8" },
             { "x-rpc-device_id", device_id } });
 
-    const auto j = nlohmann::json::parse(response.text);
-    if (j.value("retcode", -1) != 0)
-    {
+    if (response.status_code != 200 || response.error)
         return {};
-    }
-    return j.value("data", nlohmann::json::object()).value("passport_qr_url", "");
+    const auto j = nlohmann::json::parse(response.text, nullptr, false);
+    if (!j.contains("retcode") || j["retcode"] != 0 || !j.contains("data"))
+        return {};
+    const auto& data = j["data"];
+    if (!data.contains("passport_qr_url") || !data["passport_qr_url"].is_string())
+        return {};
+    return data["passport_qr_url"].get<std::string>();
 }
 
-inline bool PassportQRLogin(const std::string_view passportQRUrl, const std::string_view stoken, const std::string_view mid, const bool confirm)
+inline ScanRet PassportQRLogin(const std::string_view passportQRUrl, const std::string_view stoken, const std::string_view mid, const bool confirm)
 {
     const std::string qrUrl{ passportQRUrl };
     const auto getParam = [&qrUrl](const std::string_view key, const char terminator) -> std::string
@@ -402,7 +388,7 @@ inline bool PassportQRLogin(const std::string_view passportQRUrl, const std::str
     const std::string tokenTypes = getParam("token_types", '#');
     if (ticket.empty() || tokenTypes.empty())
     {
-        return false;
+        return confirm ? ScanRet::FAILURE_2 : ScanRet::FAILURE_1;
     }
 
     const auto response = cpr::Post(
@@ -417,8 +403,9 @@ inline bool PassportQRLogin(const std::string_view passportQRUrl, const std::str
             { "x-rpc-device_id", device_id },
             { "Cookie", std::format("stoken={};mid={};", stoken, mid) } });
 
-    const auto j = nlohmann::json::parse(response.text);
-    return j.value("retcode", -1) == 0;
+    if (response.error)
+        return ScanRet::LOGIN_NETWORK_ERROR;
+    return PassportResult(response.status_code, response.text, confirm);
 }
 
 inline std::string makeSign(const nlohmann::json& data)

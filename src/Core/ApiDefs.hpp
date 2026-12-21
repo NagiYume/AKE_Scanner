@@ -1,5 +1,7 @@
 ﻿#pragma once
 
+#include <cstdint>
+#include <string>
 #include <string_view>
 
 #include "compile_string.hpp"
@@ -36,7 +38,11 @@ enum class ScanRet
     FAILURE_1 = 3,
     FAILURE_2 = 4,
     LIVESTOP = 5,
-    STREAMERROR = 6
+    STREAMERROR = 6,
+    LOGIN_EXPIRED,
+    CLIENT_UPDATE_REQUIRED,
+    LOGIN_NETWORK_ERROR,
+    LOGIN_RESPONSE_ERROR
 };
 
 enum class LoginQRCodeState
@@ -110,7 +116,6 @@ constexpr compile_string base{ "https://api-takumi.mihoyo.com" };
 constexpr auto multi_token = base + compile_string{ "/auth/api/getMultiTokenByLoginTicket" };
 constexpr auto game_token = base + compile_string{ "/auth/api/getGameToken" };
 constexpr auto game_token_stoken = base + compile_string{ "/account/ma-cn-session/app/getTokenByGameToken" };
-constexpr auto cookie_account_info_by_stoken = base + compile_string{ "/auth/api/getCookieAccountInfoBySToken" };
 }
 
 namespace passport

@@ -181,7 +181,8 @@ void QRCodeForStream::LoginOfficial()
                             return;
                         }
                         passportQRUrl = PandaScanQRCode(scanUrl.data(), ticket, gameType);
-                        if (!passportQRUrl.empty() && PassportQRLogin(passportQRUrl, stoken, mid, false))
+                        const auto result = PassportQRLogin(passportQRUrl, stoken, mid, false);
+                        if (result == ScanRet::SUCCESS)
                         {
                             lastTicket = ticket;
                             nlohmann::json config = nlohmann::json::parse(m_config->getConfig());
@@ -196,7 +197,7 @@ void QRCodeForStream::LoginOfficial()
                         }
                         else
                         {
-                            Q_EMIT loginResults(ScanRet::FAILURE_1);
+                            Q_EMIT loginResults(result);
                         }
                         stop();
                         mtx.unlock();
@@ -414,15 +415,7 @@ void QRCodeForStream::continueLastLogin()
         using enum ServerType;
     case Official:
     {
-        bool b = PassportQRLogin(passportQRUrl, stoken, mid, true);
-        if (b)
-        {
-            Q_EMIT loginResults(ScanRet::SUCCESS);
-        }
-        else
-        {
-            Q_EMIT loginResults(ScanRet::FAILURE_2);
-        }
+        Q_EMIT loginResults(PassportQRLogin(passportQRUrl, stoken, mid, true));
     }
     break;
     case BH3_BiliBili:
